@@ -1,0 +1,30 @@
+// Define your area of interest (AOI)
+var aoi = geometry; // Replace with your specific geometry
+
+// Define the start and end dates
+var startDate = '2020-01-01';
+var endDate = '2025-01-01';
+
+// Define the dataset and band name
+var imageCollection = 'ECMWF/ERA5/DAILY';
+var bandName = 'mean_2m_air_temperature';
+var resolution = 27830; // Resolution in meters
+
+// Create an ImageCollection filtered by date and selected band
+var temperature = ee.ImageCollection(imageCollection)
+                    .filter(ee.Filter.date(startDate, endDate))
+                    .select(bandName);
+
+// Create a time series chart of the mean temperature over the AOI
+var chart = ui.Chart.image.series({
+  imageCollection: temperature,
+  region: aoi,
+  reducer: ee.Reducer.mean(),
+  scale: resolution,
+});
+
+print(chart);
+
+// Add the AOI to the map for visualization
+Map.addLayer(aoi);
+Map.centerObject(aoi);
