@@ -1,0 +1,53 @@
+var states = ee.FeatureCollection("FAO/GAUL_SIMPLIFIED_500m/2015/level1");
+
+// Filter Delhi (state boundary)
+var delhi = states.filter(
+  ee.Filter.and(
+    ee.Filter.eq("ADM0_NAME", "India"),
+    ee.Filter.eq("ADM1_NAME", "Delhi")
+  )
+);
+
+// Visualization: show Delhi on map
+Map.centerObject(delhi, 8);
+Map.addLayer(delhi, {color: 'blue'}, 'Delhi Boundary');
+
+// Define time period
+var startDate = '2018-05-01';
+var endDate   = '2018-05-10';
+
+// CHIRPS dataset (daily rainfall, mm/day)
+var imageCollection = 'UCSB-CHG/CHIRPS/DAILY';
+var bandName = 'precipitation';
+var resolution = 5000;  // meters
+
+// Load rainfall dataset
+var rainfall = ee.ImageCollection(imageCollection)
+                  .filterDate(startDate, endDate)
+                  .select(bandName);
+
+// Create time series chart (mean rainfall over Delhi)
+var chart = ui.Chart.image.series({
+  imageCollection: rainfall,
+  region: delhi,
+  reducer: ee.Reducer.mean(),
+  scale: resolution,
+})
+.setOptions({
+  title: 'Daily Rainfall over Delhi (CHIRPS)',
+  hAxis: {title: 'Date'},
+  vAxis: {title: 'Rainfall (mm/day)'},
+  lineWidth: 2,
+  pointSize: 4,
+  colors: ['blue']
+});
+
+// Print chart in Console
+print(chart);
+
+// Visualize rainfall on a specific day (e.g., 2018-05-02)
+var oneDay = ee.Image('UCSB-CHG/CHIRPS/DAILY/20180502');
+Map.addLayer(oneDay, 
+  {min:0, max:50, palette:["white","blue","green","yellow","red"]}, 
+  "Rainfall on 2018-05-02");
+
