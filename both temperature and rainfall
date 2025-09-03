@@ -1,0 +1,76 @@
+// Define your area of interest (AOI)
+var aoi = geometry; // Replace with your specific geometry
+
+// Define start and end dates
+var startDate = '2020-01-01';
+var endDate = '2025-01-01';
+
+// Temperature dataset: ERA5 daily
+var tempCollection = ee.ImageCollection('ECMWF/ERA5/DAILY')
+                        .filterDate(startDate, endDate)
+                        .select('mean_2m_air_temperature');
+
+// Rainfall dataset: CHIRPS daily
+var rainCollection = ee.ImageCollection('UCSB-CHG/CHIRPS/DAILY')
+                        .filterDate(startDate, endDate)
+                        .select('precipitation');
+
+// Join the two collections by date
+var join = ee.Join.inner();
+var filter = ee.Filter.equals({
+  leftField: 'system:time_start',
+  rightField: 'system:time_start'
+});
+
+var joined = join.apply(tempCollection, rainCollection, filter);
+
+// Combine bands into a single image
+var combined = joined.map(function(feature) {
+  var tempImg = ee.Image(feature.get('primary'));
+  var rainImg = ee.Image(feature.get('secondary'));
+  return tempImg.addBands(rainImg)
+                .set('system:time_start', tempImg.get('system:time_start'));
+});
+
+// Create a time series chart for mean temperature and rainfall over AOI
+var chart = ui.Chart.image.series({
+  imageCollection: combined,
+  region: aoi,
+  reducer: ee.Reducer.mean(),
+  scale: 5000,  // you can adjust scale
+});
+
+print(chart);
+
+// Add AOI to map
+Map.addLayer(aoi, {color: 'red'}, 'AOI');
+Map.centerObject(aoi);
+
+// Optional: Export combined data as CSV
+// Map over the joined collection and reduce each image
+var meanData = combined.map(function(img) {
+  img = ee.Image(img); // Ensure it's an ee.Image
+  var stats = img.reduceRegion({
+    reducer: ee.Reducer.mean(),
+    geometry: aoi,
+    scale: 5000,
+    maxPixels: 1e9
+  });
+  return ee.Feature(null, stats)
+          .set('date', img.date().format('YYYY-MM-dd'));
+});
+
+Export.table.toDrive({
+  collection: meanData,
+  description: 'Temperature_Rainfall_Combined',
+  fileFormat: 'CSV'
+});
+print('CHIRPS date range:', ee.ImageCollection('UCSB-CHG/CHIRPS/DAILY')
+                             .filterBounds(aoi)
+                             .aggregate_stats('system:time_start'));
+
+print('ERA5 date range:', ee.ImageCollection('ECMWF/ERA5/DAILY')
+                             .filterBounds(aoi)
+                             .aggregate_stats('system:time_start'));
+
+
